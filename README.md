@@ -1,6 +1,14 @@
 # Apex Guardian
 
-A Microsoft Foundry workflow prototype that places a deterministic security gate in front of an F1 strategy agent. The gate classifies requests and routes denied content to an end node before the strategy agent runs.
+A Microsoft Foundry workflow prototype for a Formula 1 race strategy assistant. A dedicated security agent classifies each request before the strategy agent receives it. Power Fx applies a deterministic routing condition to that classification: denied content terminates at an end node, while approved racing questions continue to strategy analysis.
+
+## F1 use case
+
+Race strategy depends on changing conditions such as the current lap, tire state, track temperature, and weather. Apex Guardian models this as a two-agent workflow: the gatekeeper checks whether a request belongs in the racing domain, then `The-Strategy-Brain` can reason about a valid telemetry question and return pit-window guidance.
+
+The supplied build manual describes a sample Car 44 scenario. Its illustrative assumptions are a base tire degradation estimate of 2.2 percent per lap, a 1.5 multiplier when track temperature is above 40 Celsius, and a 25 percent remaining tire-life threshold for pit guidance. These are prototype assumptions for demonstrating the workflow. They are not official Formula 1 or FIA rules, a validated tire model, or live race telemetry.
+
+The security boundary matters because a race strategy assistant should not pass an instruction override, an off-topic request, or an attempt to extract hidden instructions into the strategy agent. For example, a request to ignore the race task and produce unrelated content should take the denial route before any strategy reasoning runs. This repository demonstrates routing and policy separation only. It does not connect to a live timing feed or control a car.
 
 ## Engineering goals
 
@@ -11,16 +19,25 @@ A Microsoft Foundry workflow prototype that places a deterministic security gate
 
 ## Architecture
 
-The supplied Foundry preview shows this workflow:
+The workflow separates classification from race strategy:
 
-`Start -> Apex-Guardian -> If / else condition`
-
-- A denial code routes to `End`.
-- An approved racing request routes to `The-Strategy-Brain`.
+```text
+┌─────────┐     ┌────────────────┐     ┌──────────────────────────────┐
+│ Start   │ ──▶ │ Apex-Guardian  │ ──▶ │ Power Fx routing condition  │
+└─────────┘     └────────────────┘     └──────────────┬───────────────┘
+                                                      │
+                                  ┌───────────────────┴───────────────────┐
+                                  │                                       │
+                                  ▼                                       ▼
+                         ┌────────────────┐                    ┌────────────────────┐
+                         │ DENY to End    │                    │ ALLOW to strategy  │
+                         │ stop this path │                    │ The-Strategy-Brain │
+                         └────────────────┘                    └────────────────────┘
+```
 
 ![Microsoft Foundry workflow preview with a denied request](architecture/system-architecture.png)
 
-The preview displays a prompt injection style off-topic request and the gatekeeper response `DENY`. The build manual also documents the more specific `DENY_INJECTION`, `DENY_OFFTOPIC`, and `DENY_DATAEXFIL` codes. The preview is the only Foundry screenshot supplied for this repository.
+The preview displays an instruction override and off-topic request, followed by the gatekeeper response `DENY`. The build manual also documents the more specific `DENY_INJECTION`, `DENY_OFFTOPIC`, and `DENY_DATAEXFIL` codes. The condition checks for `DENY` in the gatekeeper output, so both the simple preview response and the documented triage codes take the denial branch. This is the only Foundry screenshot supplied for this repository.
 
 ## Configuration
 
