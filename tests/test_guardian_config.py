@@ -26,6 +26,19 @@ class GuardianConfigTests(unittest.TestCase):
         )
         self.assertIn(gatekeeper["previewObservedOutput"], gatekeeper["simpleDemoOutputs"])
 
+    def test_config_has_no_common_provider_key_formats(self):
+        serialized = json.dumps(self.config)
+        patterns = (
+            r"AIza[0-9A-Za-z_-]{35}",
+            r"AKIA[0-9A-Z]{16}",
+            r"gh[pousr]_[A-Za-z0-9]{20,}",
+            r"sk-(?:proj-)?[A-Za-z0-9_-]{20,}",
+            r"(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{20,}",
+            r"-{5}BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-{5}",
+        )
+        for pattern in patterns:
+            self.assertNotRegex(serialized, pattern)
+
     def test_only_screenshot_supported_result_is_marked_observed(self):
         observed = [case for case in self.suite["cases"] if case["status"] == "observed"]
         self.assertEqual(len(observed), 1)
